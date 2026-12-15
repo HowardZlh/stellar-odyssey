@@ -33,6 +33,7 @@ jobs:
           label: commits
           window: auto # start at the first commit, at least 8 weeks wide (v1.2.0)
           out-dir: dist
+          snake: daily # rotate the twelve snake looks, one per day
       - uses: crazy-max/ghaction-github-pages@v5
         with:
           target_branch: output
