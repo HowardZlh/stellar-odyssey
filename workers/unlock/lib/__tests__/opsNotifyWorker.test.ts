@@ -228,6 +228,8 @@ describe("runOpsNotify（编排）", () => {
     expect(first.dbWrites).toBe(1);
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0].subject).toContain("[Stellar Ops] 日报");
+    expect(mailer.sent[0].html).toContain("<!DOCTYPE html>");
+    expect(mailer.sent[0].html).toContain(">漏斗转化</h3>");
     expect(mailer.sent[0].to).toBe("steve@example.com");
     expect(mailer.sent[0].from).toEqual({
       email: "ops@guushu.com",
@@ -257,6 +259,16 @@ describe("runOpsNotify（编排）", () => {
     expect(first.dbWrites).toBe(2); // ops:report + ops:alert
     expect(mailer.sent[0].text).toContain("== 本轮告警 ==");
     expect(mailer.sent[0].text).toContain("疑似退款 1 单");
+    // 告警置顶：text 与 html 中「本轮告警」均先于「漏斗转化」，且 html 整节标红
+    expect(mailer.sent[0].text.indexOf("== 本轮告警 ==")).toBeLessThan(
+      mailer.sent[0].text.indexOf("== 漏斗转化 =="),
+    );
+    expect(mailer.sent[0].html).toContain(
+      'color:#c0392b;border-bottom:1px solid #c0392b;">本轮告警</h3>',
+    );
+    expect(mailer.sent[0].html!.indexOf(">本轮告警</h3>")).toBeLessThan(
+      mailer.sent[0].html!.indexOf(">漏斗转化</h3>"),
+    );
     expect(stateOf(db, OPS_ALERT_STATE_KEY)).toEqual({
       sig: "【待拍板】爱发电新增疑似退款 1 单，请人工核实（管理台 refund:suspects）",
       date: TODAY,
@@ -282,6 +294,11 @@ describe("runOpsNotify（编排）", () => {
     expect(mailer.sent).toHaveLength(2);
     expect(mailer.sent[1].subject).toBe(`[Stellar Ops] 告警 ${TODAY}`);
     expect(mailer.sent[1].text).toContain("面包多新增疑似退款 1 单");
+    expect(mailer.sent[1].html).toContain("<!DOCTYPE html>");
+    expect(mailer.sent[1].html).toContain(
+      'color:#c0392b;border-bottom:1px solid #c0392b;">本轮告警</h3>',
+    );
+    expect(mailer.sent[1].html).toContain("面包多新增疑似退款 1 单");
   });
 
   it("跨日后同签名告警重新提醒（次日再发）", async () => {

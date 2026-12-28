@@ -30,15 +30,21 @@ import {
   releaseState,
   type UnlockDbLike,
 } from "./db";
-import { buildDailyReport } from "./opsReport";
+import {
+  buildDailyReport,
+  renderOpsHtml,
+  renderOpsText,
+  type OpsMailSection,
+} from "./opsReport";
 import type { UnifiedSyncResult } from "./refundSync";
 
-/** 邮件消息（Email Service Workers 绑定 send() 入参最小面） */
+/** 邮件消息（text + html 双部件；Resend 自动组 multipart/alternative） */
 export interface OpsMailMessage {
   readonly to: string;
   readonly from: { readonly email: string; readonly name: string };
   readonly subject: string;
   readonly text: string;
+  readonly html?: string;
 }
 
 /** 邮件发送器最小接口（生产 = env 上的 send_email 绑定，测试 = mock） */
@@ -203,28 +209,43 @@ export async function runOpsNotify(deps: OpsNotifyDeps): Promise<OpsNotifyResult
     }
 
     try {
-      // 组装邮件（每轮至多 1 封：日报到期时告警并入正文）
-      const alertBlock =
+      // 组装邮件（每轮至多 1 封：日报到期时告警置顶并入正文；text + html 同源）
+      const alertSection: OpsMailSection | null =
         alertsToSend.length > 0
-          ? ["== 本轮告警 ==", ...alertsToSend.map((line) => `- ${line}`)].join(
-              "\n",
-            )
-          : "";
+          ? { title: "本轮告警", items: alertsToSend, alert: true }
+          : null;
       let subject: string;
       let text: string;
+      let html: string;
       if (reportDue) {
         const report = await buildDailyReport(db, deps.nowMs);
         subject = report.subject;
-        text = alertBlock === "" ? report.text : `${report.text}\n\n${alertBlock}`;
+        if (alertSection !== null) {
+          const sections: readonly OpsMailSection[] = [
+            alertSection,
+            ...report.sections,
+          ];
+          text = renderOpsText(report.heading, sections);
+          html = renderOpsHtml(report.heading, sections);
+        } else {
+          text = report.text;
+          html = report.html;
+        }
       } else {
         subject = `[Stellar Ops] 告警 ${today}`;
-        text = alertBlock;
+        const heading = `Stellar Odyssey 运营告警（${today}，UTC 口径）`;
+        const sections: readonly OpsMailSection[] = [
+          { title: "本轮告警", items: alertsToSend, alert: true },
+        ];
+        text = renderOpsText(heading, sections);
+        html = renderOpsHtml(heading, sections);
       }
       await mailer.send({
         to: toEmail,
         from: { email: fromEmail, name: OPS_MAIL_SENDER_NAME },
         subject,
         text,
+        html,
       });
     } catch {
       // 组装/发送失败 → 释放抢占（状态回到抢占前）→ 下一轮（3h 后）自动重试

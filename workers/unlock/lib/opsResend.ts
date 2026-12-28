@@ -14,12 +14,13 @@ import type { OpsMailerLike, OpsMailMessage } from "./opsNotify";
 
 export const RESEND_API_URL = "https://api.resend.com/emails";
 
-/** Resend `POST /emails` 请求体（纯文本；显示名来自 message.from.name） */
+/** Resend `POST /emails` 请求体（text + html 双部件；显示名来自 message.from.name） */
 export interface ResendBody {
   readonly from: string;
   readonly to: readonly string[];
   readonly subject: string;
   readonly text: string;
+  readonly html?: string;
 }
 
 export function buildResendBody(message: OpsMailMessage): ResendBody {
@@ -28,6 +29,7 @@ export function buildResendBody(message: OpsMailMessage): ResendBody {
     to: [message.to],
     subject: message.subject,
     text: message.text,
+    ...(message.html ? { html: message.html } : {}),
   };
 }
 

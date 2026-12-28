@@ -121,10 +121,91 @@ export function extractGateSchedule(
   });
 }
 
-/** 日报组装产物（subject/text 直接进邮件） */
+/** 运营邮件单节数据（text / html 同源，改内容只改此处） */
+export interface OpsMailSection {
+  readonly title: string;
+  readonly items: readonly string[];
+  /** true 时 HTML 整节标红（用于「本轮告警」及有实质内容的「待拍板」） */
+  readonly alert?: boolean;
+}
+
+/** 日报组装产物（subject/text/html 直接进邮件，sections 供编排层并入告警） */
 export interface DailyReport {
   readonly subject: string;
+  readonly heading: string;
+  readonly sections: readonly OpsMailSection[];
   readonly text: string;
+  readonly html: string;
+}
+
+const OPS_HTML_NAVY = "#1a2a6c";
+const OPS_HTML_RED = "#c0392b";
+const OPS_HTML_FONT =
+  '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+
+/** HTML 转义（所有动态插值必过，防异常文案破坏 DOM） */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** 纯文本版渲染（multipart/alternative 回退与日志可读形态） */
+export function renderOpsText(
+  heading: string,
+  sections: readonly OpsMailSection[],
+): string {
+  const lines: string[] = [heading];
+  for (const section of sections) {
+    lines.push("", `== ${section.title} ==`);
+    for (const item of section.items) {
+      lines.push(`- ${item}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/**
+ * HTML 版渲染（与 renderOpsText 同源）：
+ * 只发 text 时 163 等手机客户端按 HTML 渲染纯文本会把换行压成空格导致整封挤成一段；
+ * 本函数只用内联样式、不引外部资源、全量转义插值并关闭电话/日期自动识别。
+ */
+export function renderOpsHtml(
+  heading: string,
+  sections: readonly OpsMailSection[],
+): string {
+  const parts = sections.map((section) => {
+    const color = section.alert ? OPS_HTML_RED : OPS_HTML_NAVY;
+    const itemsHtml = section.items
+      .map((item) => {
+        const red = section.alert === true || item.includes("【待拍板】");
+        const style = red
+          ? `margin:4px 0;color:${OPS_HTML_RED};`
+          : "margin:4px 0;";
+        return `<li style="${style}">${escapeHtml(item)}</li>`;
+      })
+      .join("");
+    return (
+      `<h3 style="margin:16px 0 6px;padding-bottom:4px;font-size:15px;color:${color};` +
+      `border-bottom:1px solid ${color};">${escapeHtml(section.title)}</h3>` +
+      `<ul style="margin:0;padding-left:20px;">${itemsHtml}</ul>`
+    );
+  });
+  return (
+    '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="format-detection" content="telephone=no,date=no,address=no">' +
+    "</head>" +
+    `<body style="margin:0;padding:16px;background:#f4f5f7;font-family:${OPS_HTML_FONT};` +
+    'font-size:14px;line-height:1.6;color:#222;">' +
+    '<div style="max-width:640px;margin:0 auto;background:#fff;padding:16px 20px;border-radius:6px;">' +
+    `<h2 style="margin:0 0 4px;font-size:17px;color:${OPS_HTML_NAVY};">${escapeHtml(heading)}</h2>` +
+    parts.join("") +
+    "</div></body></html>"
+  );
 }
 
 /** funnel_daily 行形态（列名与 migrations/0002_funnel.sql 对齐） */
@@ -174,19 +255,19 @@ export async function buildDailyReport(
     .all<FunnelRow>();
   const yesterdayRow = funnelRows.find((r) => r.d === yesterday);
   const priorRows = funnelRows.filter((r) => r.d !== yesterday);
-  const funnelLines = FUNNEL_EVENTS.map((key) => {
+  const funnelItems = FUNNEL_EVENTS.map((key) => {
     const n = countOf(yesterdayRow, key);
     const avg =
       priorRows.reduce((sum, row) => sum + countOf(row, key), 0) / 7;
-    return `- ${FUNNEL_LABELS[key]}：${n}（前7日均 ${avg.toFixed(1)}）`;
+    return `${FUNNEL_LABELS[key]}：${n}（前7日均 ${avg.toFixed(1)}）`;
   });
   const lockShown = countOf(yesterdayRow, "lock_shown");
   const lockCta = countOf(yesterdayRow, "lock_cta");
   const unlockView = countOf(yesterdayRow, "unlock_view");
   const payOpen = countOf(yesterdayRow, "pay_open");
-  const rateLines = [
-    `- 锁定→点击解锁：${pct(lockCta, lockShown)}`,
-    `- 解锁页→支付面板：${pct(payOpen, unlockView)}`,
+  const rateItems = [
+    `锁定→点击解锁：${pct(lockCta, lockShown)}`,
+    `解锁页→支付面板：${pct(payOpen, unlockView)}`,
   ];
 
   // 2) 昨日支付成功订单（paid_at ISO 串按字典序比较，与写入格式同源）
@@ -208,12 +289,12 @@ export async function buildDailyReport(
     const agg = byChannel.get(channel) ?? { n: 0, amount: 0 };
     byChannel.set(channel, { n: agg.n + 1, amount: agg.amount + amount });
   }
-  const orderLines =
+  const orderItems =
     orderRows.length === 0
-      ? ["- 无支付成功订单"]
+      ? ["无支付成功订单"]
       : [...byChannel.entries()].map(
           ([channel, agg]) =>
-            `- ${channel}：${agg.n} 单 / ${cny(agg.amount)}`,
+            `${channel}：${agg.n} 单 / ${cny(agg.amount)}`,
         );
 
   // 3) 昨日新增贡献者
@@ -232,19 +313,19 @@ export async function buildDailyReport(
     await getStateJson(db, GATE_CONFIG_STATE_KEY),
     nowMs,
   );
-  const scheduleLines = schedule.map((s) => {
+  const scheduleItems = schedule.map((s) => {
     const label = GATE_DOMAIN_LABELS[s.domain];
     if (s.lastEndMs === null) {
-      return `- ${label}：无生效/未来限免排期（代码默认关闭）`;
+      return `${label}：无生效/未来限免排期（代码默认关闭）`;
     }
     const days = (s.lastEndMs - nowMs) / dayMs;
     const state = s.activeNow ? "限免生效中" : "排期待生效";
-    return `- ${label}：${state}，覆盖至 ${new Date(s.lastEndMs).toISOString()}（剩 ${days.toFixed(1)} 天）`;
+    return `${label}：${state}，覆盖至 ${new Date(s.lastEndMs).toISOString()}（剩 ${days.toFixed(1)} 天）`;
   });
   const decisions: string[] = [];
   if (suspects.orders.length > 0) {
     decisions.push(
-      `- 疑似退款存量 ${suspects.orders.length} 单待人工核实（管理台 refund:suspects）`,
+      `疑似退款存量 ${suspects.orders.length} 单待人工核实（管理台 refund:suspects）`,
     );
   }
   for (const s of schedule) {
@@ -253,31 +334,34 @@ export async function buildDailyReport(
     const days = (s.lastEndMs - nowMs) / dayMs;
     if (days <= GATE_RUNWAY_WARN_DAYS) {
       decisions.push(
-        `- ${label}限免排期 ${days.toFixed(1)} 天后用尽——如需续期请在管理台下发 gate:config`,
+        `${label}限免排期 ${days.toFixed(1)} 天后用尽——如需续期请在管理台下发 gate:config`,
       );
     }
   }
 
-  const text = [
-    `Stellar Odyssey 运营日报（${yesterday}，UTC 口径）`,
-    "",
-    "== 漏斗转化 ==",
-    ...funnelLines,
-    ...rateLines,
-    "",
-    "== 订单 ==",
-    ...orderLines,
-    `- 合计：${orderRows.length} 单 / ${cny(orderTotal)}；新增贡献者 ${contribRows.length} 人`,
-    "",
-    "== 限免排期 ==",
-    ...scheduleLines,
-    "",
-    "== 待拍板 ==",
-    ...(decisions.length > 0 ? decisions : ["- 无"]),
-  ].join("\n");
+  const heading = `Stellar Odyssey 运营日报（${yesterday}，UTC 口径）`;
+  const sections: readonly OpsMailSection[] = [
+    { title: "漏斗转化", items: [...funnelItems, ...rateItems] },
+    {
+      title: "订单",
+      items: [
+        ...orderItems,
+        `合计：${orderRows.length} 单 / ${cny(orderTotal)}；新增贡献者 ${contribRows.length} 人`,
+      ],
+    },
+    { title: "限免排期", items: scheduleItems },
+    {
+      title: "待拍板",
+      items: decisions.length > 0 ? decisions : ["无"],
+      alert: decisions.length > 0,
+    },
+  ];
 
   return {
     subject: `[Stellar Ops] 日报 ${yesterday}｜订单 ${orderRows.length} 单 ${cny(orderTotal)}｜锁定曝光 ${lockShown}`,
-    text,
+    heading,
+    sections,
+    text: renderOpsText(heading, sections),
+    html: renderOpsHtml(heading, sections),
   };
 }
