@@ -13,6 +13,7 @@
 
 ### 安全
 
+- 依赖安全补丁：`next` 与 `eslint-config-next` 16.3.8 → 16.5.3（修复 Next.js ≤16.4.4 组公告，含 GHSA-2464-fhr4-w9xw / GHSA-673q-mjm6-r5xr 等），`cross-spawn` 升至 7.1.2（GHSA-ghv9-86vm-4v8m 等），`sharp` 子依赖 `semver` 升至 7.8.6（GHSA-rfgr-cjwv-66j6）。`npm audit --omit=dev` 恢复零告警。对用户可见变化：无
 - 依赖安全补丁：`next` 与 `eslint-config-next` 16.3.4 → 16.3.8，修复 Next.js 16.3.8 之前的一组公告（含 SSG/ISR 缓存投毒、图片优化 SSRF 等，GHSA-vcvr-r3jv-pc5j 等 7 条）；`sharp` override 提到 ^0.35.5（librsvg CVE-2026-96889）；间接依赖 `source-map-js` 1.2.1 → 1.2.2。`npm audit --omit=dev` 恢复零告警。对用户可见变化：无
 
 ### 文档
