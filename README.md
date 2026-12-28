@@ -14,13 +14,13 @@
   <a href="https://stellar.guushu.com/en"><strong>🚀 Try it live → stellar.guushu.com/en</strong></a>
 </p>
 
-[![live](https://img.shields.io/badge/live-stellar.guushu.com-4d9fff)](https://stellar.guushu.com/en) [![CI](https://github.com/HowardZlh/stellar-odyssey/actions/workflows/pr-gate.yml/badge.svg)](https://github.com/HowardZlh/stellar-odyssey/actions/workflows/pr-gate.yml) ![tech](https://img.shields.io/badge/Next.js-16-black) ![tech](https://img.shields.io/badge/React-19-61dafb) ![tech](https://img.shields.io/badge/Three.js-R3F-049ef4) ![tech](https://img.shields.io/badge/TypeScript-strict-3178c6) ![coverage](https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen) ![license](https://img.shields.io/badge/license-AGPL--3.0-blue)
+[![live](https://img.shields.io/badge/live-stellar.guushu.com-4d9fff)](https://stellar.guushu.com/en) [![CI](https://github.com/HowardZlh/stellar-odyssey/actions/workflows/pr-gate.yml/badge.svg)](https://github.com/HowardZlh/stellar-odyssey/actions/workflows/pr-gate.yml) [![Release](https://img.shields.io/github/v/release/HowardZlh/stellar-odyssey)](https://github.com/HowardZlh/stellar-odyssey/releases) [![Last commit](https://img.shields.io/github/last-commit/HowardZlh/stellar-odyssey)](https://github.com/HowardZlh/stellar-odyssey/commits/main) ![license](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 > [stellar.guushu.com/en](https://stellar.guushu.com/en) is the English entry (English UI by default);
 > `?lang=en` also works on any page, and the **zh/EN toggle** at the top of the control panel switches
 > the interface, 3D body labels, and science notes instantly.
 
-**Contents**: [Demos](#-demos) · [Highlights](#-highlights) · [Quick Start](#-quick-start) · [Docs](#-documentation) · [Tech Stack](#-tech-stack) · [Scientific Integrity](#-scientific-integrity) · [Contributing](#-contributing) · [Supporter Unlock](#-supporter-unlock) · [Sponsor](#-sponsor) · [Commercial](#-commercial-partnership) · [License](#️-license)
+**Contents**: [Demos](#-demos) · [Highlights](#-highlights) · [Quick Start](#-quick-start) · [Docs](#-documentation) · [Tech Stack](#-tech-stack) · [Scientific Integrity](#-scientific-integrity) · [Activity](#-project-activity) · [Contributing](#-contributing) · [Supporter Unlock](#-supporter-unlock) · [Sponsor](#-sponsor) · [Commercial](#-commercial-partnership) · [License](#️-license)
 
 ---
 
@@ -169,6 +169,15 @@ All astrophysical parameters are based on real scientific data (NASA JPL, SIMBAD
 - Normal maps converted from NASA/USGS public-domain elevation data; dwarf-planet maps from NASA New Horizons / Dawn mosaics (public domain); satellite glTF models from NASA 3D Resources (public domain)
 
 Full per-asset details, licenses, and registration notes: [docs/attribution.md](docs/attribution.md) (Chinese).
+
+## 📈 Project Activity
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HowardZlh/stellar-odyssey/output/activity-dark.svg">
+  <img alt="Commits to Stellar Odyssey since the first one: a snake eating the daily grid, or a one-line summary while there are fewer than 10 active days" src="https://raw.githubusercontent.com/HowardZlh/stellar-odyssey/output/activity.svg">
+</picture>
+
+If Stellar Odyssey is useful to you, a ⭐ helps other people find it.
 
 ## 🤝 Contributing
 
