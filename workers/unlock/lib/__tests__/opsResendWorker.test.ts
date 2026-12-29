@@ -29,13 +29,26 @@ function fakeFetch(status: number) {
 }
 
 describe("buildResendBody", () => {
-  it("显示名 <地址> + 单收件人数组 + 纯文本，且只含四个字段", () => {
+  it("无 html 时只含四个基础字段（不附带 undefined html 键）", () => {
     const body = buildResendBody(BASE_MESSAGE);
     expect(body).toEqual({
       from: "Stellar Ops <ops@mail.guushu.com>",
       to: ["stevenzearo@163.com"],
       subject: "[Stellar Ops] 日报 2026-08-31",
       text: "== 漏斗转化 ==\n- 锁定提示曝光：20\n",
+    });
+    expect("html" in body).toBe(false);
+  });
+
+  it("带 html 时原样透传（供 Resend 组 multipart/alternative）", () => {
+    const html = "<!DOCTYPE html><html><body><h2>日报</h2></body></html>";
+    const body = buildResendBody({ ...BASE_MESSAGE, html });
+    expect(body).toEqual({
+      from: "Stellar Ops <ops@mail.guushu.com>",
+      to: ["stevenzearo@163.com"],
+      subject: "[Stellar Ops] 日报 2026-08-31",
+      text: "== 漏斗转化 ==\n- 锁定提示曝光：20\n",
+      html,
     });
   });
 });

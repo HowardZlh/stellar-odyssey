@@ -13,9 +13,12 @@ import {
 } from "../db";
 import {
   buildDailyReport,
+  escapeHtml,
   extractGateSchedule,
   GATE_DOMAINS,
   GATE_RUNWAY_WARN_DAYS,
+  renderOpsHtml,
+  renderOpsText,
 } from "../opsReport";
 import { FakeD1 } from "./helpers/fakeD1";
 
@@ -229,5 +232,55 @@ describe("buildDailyReport（FakeD1 播种取数）", () => {
     expect(report.text).toContain(`剩 ${(2).toFixed(1)} 天`);
     // 阈值常量本身参与断言（防无意改动）
     expect(GATE_RUNWAY_WARN_DAYS).toBe(3);
+    // HTML：待拍板有项时整节标红；无项时走深蓝常规色
+    expect(report.html).toContain('color:#c0392b;border-bottom:1px solid #c0392b;">待拍板</h3>');
+    expect(report.html).toContain("疑似退款存量 2 单待人工核实");
+  });
+
+  it("HTML 与 text 同源：含文档壳、format-detection、四小节；待拍板=无时不标红；转义特殊字符", async () => {
+    const db = new FakeD1();
+    const paidAt = `${YESTERDAY}T08:00:00.000Z`;
+    db.seed("orders", {
+      id: "o-xss",
+      channel: 'a<script>"&\'</script>',
+      ext_order_no: "x1",
+      status: "paid",
+      amount_cny: 6,
+      tier: "week",
+      created_at: paidAt,
+      paid_at: paidAt,
+    });
+    const report = await buildDailyReport(db, NOW_MS);
+    expect(report.html).toMatch(/^<!DOCTYPE html><html lang="zh-CN">/);
+    expect(report.html).toContain(
+      '<meta name="format-detection" content="telephone=no,date=no,address=no">',
+    );
+    expect(report.html).toContain(">漏斗转化</h3>");
+    expect(report.html).toContain(">订单</h3>");
+    expect(report.html).toContain(">限免排期</h3>");
+    expect(report.html).toContain('color:#1a2a6c;border-bottom:1px solid #1a2a6c;">待拍板</h3>');
+    // 动态渠道名经 HTML 转义，禁止原样落入 DOM
+    expect(report.html).not.toContain("<script>");
+    expect(report.html).toContain("a&lt;script&gt;&quot;&amp;&#39;&lt;/script&gt;");
+    expect(report.html).toContain("合计：1 单 / ¥6.00");
+  });
+});
+
+describe("escapeHtml / renderOpsText / renderOpsHtml", () => {
+  it("转义五类 HTML 特殊字符，非告警节中含【待拍板】条目单独标红", () => {
+    expect(escapeHtml(`<a href="x">&'test'</a>`)).toBe(
+      "&lt;a href=&quot;x&quot;&gt;&amp;&#39;test&#39;&lt;/a&gt;",
+    );
+    const sections = [
+      { title: "常规", items: ["普通行", "【待拍板】需人工确认 <1>"] },
+    ];
+    expect(renderOpsText("标题", sections)).toBe(
+      "标题\n\n== 常规 ==\n- 普通行\n- 【待拍板】需人工确认 <1>",
+    );
+    const html = renderOpsHtml("标题", sections);
+    expect(html).toContain('<li style="margin:4px 0;">普通行</li>');
+    expect(html).toContain(
+      '<li style="margin:4px 0;color:#c0392b;">【待拍板】需人工确认 &lt;1&gt;</li>',
+    );
   });
 });
